@@ -16,8 +16,8 @@
 bin/
 gen/
 out/
-#  Uncomment the following line in case you need and you don't have the release build type files in your app
-# release/
+# Salida de «Generate Signed APK» (app/release/): el APK y sus archivos se publican en GitHub Releases, no en el repositorio.
+app/release/
 
 # Gradle files
 .gradle/

@@ -145,6 +145,24 @@ Para publicar una versión:
 Cada actualización debe firmarse con **el mismo keystore** y tener un `versionCode` mayor; si no, Android no la instala
 encima de la anterior.
 
+### F — Ícono y pantalla de carga (splash)
+
+El ícono del celular y el splash salen del logo `public/System_(3).png`. Las fuentes están en `assets/`
+(`icon-only.png`, `icon-foreground.png`, `icon-background.png`, `splash.png`, todas sobre fondo blanco). Si cambia el logo:
+
+```bash
+# 1. reemplazar las imágenes de assets/ (mismo nombre y tamaño: 1024×1024 los íconos, 2732×2732 el splash;
+#    en icon-foreground.png el logo debe ocupar ~54 % del lienzo para no cortarse en los íconos redondos)
+# 2. generar los tamaños de Android
+npx @capacitor/assets generate --android --iconBackgroundColor '#ffffff' --splashBackgroundColor '#ffffff'
+# 3. la herramienta reescribe archivos que no hace falta tocar: dejarlos como estaban
+git checkout android/app/src/main/AndroidManifest.xml android/app/src/main/res/mipmap-anydpi-v26/
+rm android/app/src/main/res/mipmap-*/ic_launcher_background.png
+```
+
+Luego `npm run build`, `npx cap sync android` y generar el APK (paso C). En el celular puede hacer falta desinstalar la
+versión anterior para que el launcher deje de mostrar el ícono viejo guardado en caché.
+
 ## 5. Integración continua y despliegue continuo (CI/CD)
 
 | Paso | Dónde | Estado |
