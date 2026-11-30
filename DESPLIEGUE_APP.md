@@ -124,6 +124,27 @@ $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 - Sin cable: enviar el APK al celular, abrirlo y permitir «Instalar apps de origen desconocido».
 - Al abrir la app por primera vez debe pedir permiso de notificaciones (Android 13+) y de ubicación al usar el mapa.
 
+### E — Publicar el APK para que se descargue desde la web
+
+La web (`Frontend_OdontoSystem`) tiene el botón «Descargar la app» en el login y la página `/app` con las instrucciones.
+Los dos apuntan a un enlace fijo que siempre entrega la **última** versión publicada en GitHub Releases:
+
+```
+https://github.com/Nickssssss-del/APPFRONTENDODONTO/releases/latest/download/OdontoSystem.apk
+```
+
+Para publicar una versión:
+
+1. Generar el APK de release **firmado** (paso C). Un APK sin firmar no se instala en ningún celular.
+2. Renombrarlo exactamente `OdontoSystem.apk` (si el nombre cambia, el enlace de la web deja de funcionar).
+3. GitHub → repositorio → **Releases → Draft a new release** → *tag* `v<versionName>` (por ejemplo `v1.1`) sobre `main`,
+   título `OdontoSystem <versionName>`, adjuntar `OdontoSystem.apk` y publicar con **Set as the latest release** marcado.
+4. Probar el enlace de arriba en un celular Android: debe bajar el archivo nuevo.
+5. Si cambió mucho el tamaño, actualizar `TAMANO_APK` (y `VERSION_APP`) en `src/lib/app-movil.ts` de la web.
+
+Cada actualización debe firmarse con **el mismo keystore** y tener un `versionCode` mayor; si no, Android no la instala
+encima de la anterior.
+
 ## 5. Integración continua y despliegue continuo (CI/CD)
 
 | Paso | Dónde | Estado |
@@ -156,5 +177,5 @@ $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 
 - Configurar la firma de release (sección 4.C) y guardar el *keystore* fuera del repositorio. El APK de release actual
   (`app-release-unsigned.apk`) no está firmado.
-- Subir `versionCode`/`versionName` en cada entrega (hoy `1` / `1.0`).
+- Subir `versionCode`/`versionName` en cada entrega (hoy `2` / `1.1`).
 - Al firmar el release, agregar su huella SHA-1 a la restricción de la clave de Firebase (sección 4.C, paso 6).
