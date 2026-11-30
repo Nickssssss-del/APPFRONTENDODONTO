@@ -19,6 +19,7 @@ import ConfirmarCita from './screens/ConfirmarCita';
 import ApelacionScreen from './screens/ApelacionScreen';
 import DiagnosticoConexion from './screens/DiagnosticoConexion';
 import SettingsModal from './components/SettingsModal';
+import AvisosSistema from './components/AvisosSistema';
 import PatientBottomNav from './components/PatientBottomNav';
 import { TourProvider, TourTrigger } from './components/Tour';
 import type { TourConfig } from './components/Tour';
@@ -183,6 +184,8 @@ function AppContent() {
         {/* Mobile app container - full width, no sidebar */}
         <div className="flex h-full w-full max-w-md horizontal:max-w-3xl mx-auto flex-col bg-slatey-50 relative shadow-xl">
           <AvisoSinConexion />
+          {/* Avisos del equipo (mantenimientos, incidentes) publicados desde el panel de estado */}
+          {screen !== 'splash' && <AvisosSistema />}
           <ErrorBoundary>
             <AnimatePresence mode="wait">
               <motion.div
