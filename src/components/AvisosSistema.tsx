@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, Info, Wrench, X } from 'lucide-react';
 import { api } from '../api/http';
+import { useEstadoConexion } from '@/lib/offline';
 
 /**
  * Avisos que publica el equipo desde el panel de estado (mantenimientos, novedades, incidentes) marcados para la app.
  * Lee GET /api/public/avisos?canal=app (público, sin sesión) al abrir la app, cada 5 minutos y al volver a ella.
- * Si falla, no muestra nada: nunca bloquea la app. Cerrar un aviso lo oculta hasta que se cierre la app.
+ * Si una recarga falla (sin internet, backend caído), se conservan los avisos que ya estaban en pantalla; nunca
+ * bloquea la app. Cerrar un aviso lo oculta hasta que se cierre la app.
  */
 type Aviso = {
   id: number;
@@ -34,11 +36,16 @@ function leerCerrados(): number[] {
 export default function AvisosSistema() {
   const [avisos, setAvisos] = useState<Aviso[]>([]);
   const [cerrados, setCerrados] = useState<number[]>(leerCerrados);
+  // Si arriba ya está la franja «Sin conexión», ella reserva el espacio del notch; aquí no se suma otra vez
+  const { sinConexion } = useEstadoConexion();
 
   const cargar = useCallback(() => {
     api<Aviso[]>('/api/public/avisos', { query: { canal: 'app' }, auth: false })
-      .then((lista) => setAvisos(Array.isArray(lista) ? lista : []))
-      .catch(() => setAvisos([]));
+      .then((lista) => {
+        if (Array.isArray(lista)) setAvisos(lista);
+      })
+      // Sin respuesta no se sabe si los avisos siguen vigentes: se dejan los que ya se veían
+      .catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -68,7 +75,11 @@ export default function AvisosSistema() {
   };
 
   return (
-    <div className="sticky top-0 z-40 flex flex-col gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))]" role="region" aria-label="Avisos del sistema">
+    <div
+      className={`flex flex-col gap-2 px-3 ${sinConexion ? 'pt-3' : 'pt-[max(0.75rem,env(safe-area-inset-top))]'}`}
+      role="region"
+      aria-label="Avisos del sistema"
+    >
       {visibles.map((a) => {
         const { caja, icono, Icono } = ESTILO[a.tipo] ?? ESTILO.INFORMATIVO;
         return (

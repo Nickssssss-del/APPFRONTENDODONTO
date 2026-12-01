@@ -183,9 +183,11 @@ function AppContent() {
       <div className="h-full bg-slatey-100">
         {/* Mobile app container - full width, no sidebar */}
         <div className="flex h-full w-full max-w-md horizontal:max-w-3xl mx-auto flex-col bg-slatey-50 relative shadow-xl">
-          <AvisoSinConexion />
-          {/* Avisos del equipo (mantenimientos, incidentes) publicados desde el panel de estado */}
-          {screen !== 'splash' && <AvisosSistema />}
+          {/* Franja «Sin conexión» y avisos del equipo (panel de estado) fijos arriba, uno debajo del otro */}
+          <div className="sticky top-0 z-[60]">
+            <AvisoSinConexion />
+            {screen !== 'splash' && <AvisosSistema />}
+          </div>
           <ErrorBoundary>
             <AnimatePresence mode="wait">
               <motion.div
