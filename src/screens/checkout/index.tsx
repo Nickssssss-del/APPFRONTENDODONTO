@@ -409,6 +409,7 @@ export default function CheckoutScreen() {
         dentistName={selectedDentistName || activeCita?.odontologo.nombre || 'Odontólogo'}
         pendingConfirmation={activeCita?.estado === 'PENDIENTE_CONFIRMACION'}
         simulated={simulado}
+        citaId={activeCita?.id}
         startIso={activeCita?.inicio}
         endIso={activeCita?.fin}
         onClose={() => {

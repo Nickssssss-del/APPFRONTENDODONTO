@@ -155,7 +155,9 @@ export default function PatientMapInner({
 
   return (
     <div className="space-y-2">
-      <div className="relative h-[38dvh] min-h-[220px] max-h-80 horizontal:h-[60dvh] horizontal:min-h-[180px] overflow-hidden rounded-2xl border border-slatey-100 bg-slatey-50">
+      {/* isolate: «Mi ubicación» y la etiqueta de la ruta usan z-[500] fuera de Leaflet; sin un contexto propio
+          quedaban encima de la barra inferior (z-40). Alto: ~30 % de la pantalla, para que no la domine. */}
+      <div className="relative isolate h-[30dvh] min-h-[200px] max-h-64 horizontal:h-[60dvh] horizontal:min-h-[180px] overflow-hidden rounded-2xl border border-slatey-100 bg-slatey-50">
         {puntos.length === 0 ? (
           <div className="flex h-full items-center justify-center px-6 text-center text-sm text-slatey-500">
             {ubicacion === 'cargando' ? 'Buscando tu ubicación…' : 'No hay consultorios con coordenadas para mostrar en el mapa.'}
