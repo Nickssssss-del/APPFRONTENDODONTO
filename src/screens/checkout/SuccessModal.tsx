@@ -1,6 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { CheckCircle2, Download, Calendar, Share2 } from 'lucide-react';
+import { CheckCircle2, Download, Calendar, Share2, Loader2 } from 'lucide-react';
+import { ApiError } from '../../api/http';
+import { descargarConstancia, guardarArchivo } from '../../api/panel';
 import { Button } from '../../components/ui';
 import type { Treatment } from '../../types';
 
@@ -16,6 +18,8 @@ interface Props {
   pendingConfirmation?: boolean;
   /** true si el backend procesó el pago en modo de pruebas. */
   simulated?: boolean;
+  /** Id de la cita pagada, para descargar su constancia (la misma de Perfil → Comprobantes). */
+  citaId?: string | null;
   /** Inicio y fin ISO de la cita, para el enlace de Google Calendar. */
   startIso?: string | null;
   endIso?: string | null;
@@ -88,6 +92,7 @@ export function SuccessModal({
   dentistName,
   pendingConfirmation = false,
   simulated = false,
+  citaId,
   startIso,
   endIso,
   onClose,
@@ -123,9 +128,24 @@ export function SuccessModal({
     window.open(`https://wa.me/?text=${text}`, '_blank');
   };
 
-  const handleDownload = () => {
-    // INTEGRATION POINT: generate PDF receipt via backend or jsPDF.
-    alert('Descargando comprobante (integración pendiente)');
+  const [bajando, setBajando] = useState(false);
+  const [errorDescarga, setErrorDescarga] = useState<string | null>(null);
+
+  const handleDownload = async () => {
+    if (!citaId || bajando) return;
+    setBajando(true);
+    setErrorDescarga(null);
+    try {
+      await guardarArchivo(await descargarConstancia(citaId), `constancia-${citaId.slice(0, 8)}.pdf`);
+    } catch (e) {
+      setErrorDescarga(
+        e instanceof ApiError
+          ? e.message
+          : `No se pudo descargar la constancia${e instanceof Error && e.message ? ` (${e.message})` : ''}.`,
+      );
+    } finally {
+      setBajando(false);
+    }
   };
 
   return (
@@ -197,10 +217,21 @@ export function SuccessModal({
               </Button>
 
               <div className="grid grid-cols-3 gap-2 w-full">
-                <ActionBtn icon={<Download className="w-4 h-4" />} label="Comprobante" onClick={handleDownload} />
+                <ActionBtn
+                  icon={bajando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                  label={bajando ? 'Descargando…' : 'Comprobante'}
+                  onClick={handleDownload}
+                  disabled={!citaId || bajando}
+                />
                 <ActionBtn icon={<Calendar className="w-4 h-4" />} label="Calendario" onClick={handleAddToCalendar} />
                 <ActionBtn icon={<Share2 className="w-4 h-4" />} label="WhatsApp" onClick={handleWhatsApp} />
               </div>
+
+              {errorDescarga && (
+                <p role="alert" className="text-xs font-medium text-error-600 -mt-2">
+                  {errorDescarga}
+                </p>
+              )}
 
               <p className="text-[11px] text-slatey-500 leading-snug">
                 <CheckCircle2 className="w-3 h-3 inline mr-1 text-success-400" />
@@ -236,15 +267,18 @@ function ActionBtn({
   icon,
   label,
   onClick,
+  disabled = false,
 }: {
   icon: React.ReactNode;
   label: string;
   onClick: () => void;
+  disabled?: boolean;
 }) {
   return (
     <button
       onClick={onClick}
-      className="flex flex-col items-center gap-1 py-2.5 rounded-xl bg-slatey-100 hover:bg-slatey-200 transition-colors text-slatey-600"
+      disabled={disabled}
+      className="flex flex-col items-center gap-1 py-2.5 rounded-xl bg-slatey-100 hover:bg-slatey-200 transition-colors text-slatey-600 disabled:opacity-60 disabled:cursor-default"
     >
       {icon}
       <span className="text-[11px] font-semibold">{label}</span>
