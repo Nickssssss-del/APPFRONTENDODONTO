@@ -10,6 +10,11 @@ const config: CapacitorConfig = {
     CapacitorHttp: {
       enabled: true,
     },
+    // Barras del sistema (Android): la app no tiene modo oscuro, así que van siempre claras con íconos oscuros.
+    // El color de fondo de las barras sale de android:windowBackground (res/values/styles.xml).
+    SystemBars: {
+      style: 'LIGHT',
+    },
   },
 };
 

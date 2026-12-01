@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fondo de la app (slatey-50 de tailwind.config.js): se ve detrás de la barra de estado y de navegación -->
+    <color name="fondo_app">#F8FAFC</color>
+</resources>
