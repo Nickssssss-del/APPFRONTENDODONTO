@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useLayoutEffect, useCallback, useRef, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronRight, X } from 'lucide-react';
 import { useApp } from '../storeHooks';
@@ -46,6 +46,17 @@ function getElementPosition(selector: string): DOMRect | null {
   return element?.getBoundingClientRect() || null;
 }
 
+const mismoRect = (a: DOMRect | null, b: DOMRect | null) =>
+  a === b ||
+  (!!a && !!b && Math.round(a.top) === Math.round(b.top) && Math.round(a.left) === Math.round(b.left) &&
+    Math.round(a.width) === Math.round(b.width) && Math.round(a.height) === Math.round(b.height));
+
+/** Tiempo que se sigue midiendo el objetivo al cambiar de paso: la barra inferior entra con animación. */
+const MEDIR_DURANTE_MS = 1500;
+
+/** Capas por encima de todo, también del mapa (Leaflet usa z-index de 400 a 1000). */
+const Z_OVERLAY = 2000;
+
 export function TourProvider({ children }: TourProviderProps) {
   const [isTourActive, setIsTourActive] = useState(false);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
@@ -58,16 +69,32 @@ export function TourProvider({ children }: TourProviderProps) {
   const updateTargetRect = useCallback(() => {
     if (currentStep) {
       const rect = getElementPosition(currentStep.targetSelector);
-      setTargetRect(rect);
+      setTargetRect((prev) => (mismoRect(prev, rect) ? prev : rect));
     }
   }, [currentStep]);
 
   useEffect(() => {
-    updateTargetRect();
-    const handleResize = () => updateTargetRect();
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, [updateTargetRect]);
+    if (!currentStep) return;
+    // Si el objetivo está fuera de la pantalla, se trae a la vista antes de resaltarlo
+    document.querySelector(currentStep.targetSelector)?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+
+    // Se mide varias veces durante el primer segundo y medio: si se mide una sola vez, mientras la barra inferior
+    // (u otro objetivo) todavía entra con su animación, la tarjeta queda encima de lo que explica.
+    const inicio = performance.now();
+    let cuadro = 0;
+    const medir = () => {
+      updateTargetRect();
+      if (performance.now() - inicio < MEDIR_DURANTE_MS) cuadro = requestAnimationFrame(medir);
+    };
+    medir();
+    window.addEventListener('resize', updateTargetRect);
+    window.addEventListener('scroll', updateTargetRect, true);
+    return () => {
+      cancelAnimationFrame(cuadro);
+      window.removeEventListener('resize', updateTargetRect);
+      window.removeEventListener('scroll', updateTargetRect, true);
+    };
+  }, [currentStep, updateTargetRect]);
 
   const skipTour = useCallback(() => {
     if (storageKey) {
@@ -148,36 +175,59 @@ type TourOverlayProps = {
 function TourOverlay({ step, stepIndex, totalSteps, targetRect, onNext, onPrev, onSkip }: TourOverlayProps) {
   const [tooltipPosition, setTooltipPosition] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [tooltipPlacement, setTooltipPlacement] = useState<'top' | 'bottom' | 'left' | 'right'>('bottom');
+  // Alto real de la tarjeta (depende del largo del texto); antes se suponía 140 px y en textos largos se encimaba
+  const tarjetaRef = useRef<HTMLDivElement>(null);
+  const [tooltipHeight, setTooltipHeight] = useState(150);
+  // Posición horizontal de la flecha (px desde el borde de la tarjeta) para que apunte al objetivo
+  const [flechaX, setFlechaX] = useState<number | null>(null);
+
+  useLayoutEffect(() => {
+    const alto = tarjetaRef.current?.offsetHeight;
+    if (alto && alto !== tooltipHeight) setTooltipHeight(alto);
+  }, [step, tooltipHeight]);
 
   useEffect(() => {
     if (!targetRect) return;
 
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
-    const tooltipWidth = 280;
-    const tooltipHeight = 140;
+    const tooltipWidth = Math.min(280, viewportWidth - 32);
     const gap = 12;
+    const margen = 16;
+    const centroX = targetRect.left + targetRect.width / 2;
+    const centroY = targetRect.top + targetRect.height / 2;
+    // Arriba o abajo, la tarjeta se corre hacia adentro de la pantalla en vez de descartarse: antes, con el objetivo
+    // pegado a un borde (la pestaña «Inicio»), ninguna posición «cabía» y la tarjeta terminaba encima del objetivo.
+    const xCentrada = Math.max(margen, Math.min(viewportWidth - tooltipWidth - margen, centroX - tooltipWidth / 2));
+    const yCentrada = Math.max(margen, Math.min(viewportHeight - tooltipHeight - margen, centroY - tooltipHeight / 2));
 
     const positions = [
-      { name: 'bottom' as const, x: targetRect.left + targetRect.width / 2 - tooltipWidth / 2, y: targetRect.bottom + gap },
-      { name: 'top' as const, x: targetRect.left + targetRect.width / 2 - tooltipWidth / 2, y: targetRect.top - tooltipHeight - gap },
-      { name: 'right' as const, x: targetRect.right + gap, y: targetRect.top + targetRect.height / 2 - tooltipHeight / 2 },
-      { name: 'left' as const, x: targetRect.left - tooltipWidth - gap, y: targetRect.top + targetRect.height / 2 - tooltipHeight / 2 },
+      { name: 'bottom' as const, x: xCentrada, y: targetRect.bottom + gap },
+      { name: 'top' as const, x: xCentrada, y: targetRect.top - tooltipHeight - gap },
+      { name: 'right' as const, x: targetRect.right + gap, y: yCentrada },
+      { name: 'left' as const, x: targetRect.left - tooltipWidth - gap, y: yCentrada },
     ];
 
     for (const pos of positions) {
-      const fitsX = pos.x >= 16 && pos.x + tooltipWidth <= viewportWidth - 16;
-      const fitsY = pos.y >= 16 && pos.y + tooltipHeight <= viewportHeight - 16;
+      const fitsX = pos.x >= margen && pos.x + tooltipWidth <= viewportWidth - margen;
+      const fitsY = pos.y >= margen && pos.y + tooltipHeight <= viewportHeight - margen;
       if (fitsX && fitsY) {
         setTooltipPosition({ x: pos.x, y: pos.y });
         setTooltipPlacement(pos.name);
+        setFlechaX(pos.name === 'top' || pos.name === 'bottom' ? centroX - pos.x : null);
         return;
       }
     }
 
-    setTooltipPosition({ x: Math.max(16, Math.min(viewportWidth - tooltipWidth - 16, targetRect.left + targetRect.width / 2 - tooltipWidth / 2)), y: Math.max(16, Math.min(viewportHeight - tooltipHeight - 16, targetRect.bottom + gap)) });
-    setTooltipPlacement('bottom');
-  }, [targetRect, step]);
+    // Objetivo muy grande o pantalla muy chica: del lado con más espacio, aunque toque el objetivo
+    const arriba = targetRect.top > viewportHeight - targetRect.bottom;
+    setTooltipPosition({
+      x: xCentrada,
+      y: arriba ? margen : Math.max(margen, viewportHeight - tooltipHeight - margen),
+    });
+    setTooltipPlacement(arriba ? 'top' : 'bottom');
+    setFlechaX(null);
+  }, [targetRect, step, tooltipHeight]);
 
   const arrowPositions: Record<string, { x: string; y: string; transform: string }> = {
     top: { x: '50%', y: '100%', transform: 'translateX(-50%) rotate(180deg)' },
@@ -187,6 +237,8 @@ function TourOverlay({ step, stepIndex, totalSteps, targetRect, onNext, onPrev, 
   };
 
   const arrowStyle = arrowPositions[tooltipPlacement];
+  const flechaLeft =
+    flechaX === null ? arrowStyle.x : `${Math.max(16, Math.min(flechaX, (tarjetaRef.current?.offsetWidth ?? 280) - 16))}px`;
 
   const highlightStyle = targetRect
     ? {
@@ -202,14 +254,16 @@ function TourOverlay({ step, stepIndex, totalSteps, targetRect, onNext, onPrev, 
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[100] pointer-events-none"
+      className="fixed inset-0 pointer-events-none"
+      style={{ zIndex: Z_OVERLAY }}
       onClick={onSkip}
     >
       <div
         className="absolute inset-0 bg-slatey-900/70 backdrop-blur-sm"
         style={{
+          // evenodd: el rectángulo interior queda como hueco (con la regla por defecto se oscurecía también el objetivo)
           clipPath: targetRect
-            ? `polygon(
+            ? `polygon(evenodd,
                 0 0,
                 100% 0,
                 100% 100%,
@@ -228,8 +282,8 @@ function TourOverlay({ step, stepIndex, totalSteps, targetRect, onNext, onPrev, 
 
       {targetRect && (
         <motion.div
-          initial={{ boxShadow: '0 0 0 4px rgba(59, 130, 246, 0)' }}
-          animate={{ boxShadow: '0 0 0 4px rgba(59, 130, 246, 0.6), 0 0 20px 8px rgba(59, 130, 246, 0.3)' }}
+          initial={{ boxShadow: '0 0 0 4px rgba(45, 212, 191, 0)' }}
+          animate={{ boxShadow: '0 0 0 4px rgba(45, 212, 191, 0.7), 0 0 20px 8px rgba(45, 212, 191, 0.3)' }}
           transition={{ duration: 1, repeat: Infinity, repeatType: 'reverse' }}
           className="fixed pointer-events-none rounded-xl"
           style={{
@@ -237,7 +291,7 @@ function TourOverlay({ step, stepIndex, totalSteps, targetRect, onNext, onPrev, 
             left: highlightStyle.left,
             width: highlightStyle.width,
             height: highlightStyle.height,
-            zIndex: 101,
+            zIndex: Z_OVERLAY + 1,
           }}
         />
       )}
@@ -246,10 +300,12 @@ function TourOverlay({ step, stepIndex, totalSteps, targetRect, onNext, onPrev, 
         initial={{ opacity: 0, scale: 0.9, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.9, y: -10 }}
-        className="fixed pointer-events-auto z-[102] w-[280px] bg-white rounded-2xl shadow-2xl border border-slatey-100 p-4"
+        ref={tarjetaRef}
+        className="fixed pointer-events-auto w-[min(280px,calc(100vw-2rem))] bg-white rounded-2xl shadow-2xl border border-slatey-100 p-4"
         style={{
           left: tooltipPosition.x,
           top: tooltipPosition.y,
+          zIndex: Z_OVERLAY + 2,
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -257,7 +313,7 @@ function TourOverlay({ step, stepIndex, totalSteps, targetRect, onNext, onPrev, 
           <div
             className="absolute w-2 h-2 bg-white border-l border-t border-slatey-100 rotate-45"
             style={{
-              left: arrowStyle.x,
+              left: flechaLeft,
               top: arrowStyle.y,
               transform: arrowStyle.transform,
             }}

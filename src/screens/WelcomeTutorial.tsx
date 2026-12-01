@@ -84,7 +84,7 @@ function MapIllustration({ reduce }: { reduce: boolean }) {
         </div>
         <div className="min-w-0 flex-1 text-left">
           <p className="truncate text-xs font-bold text-slatey-900">Dra. Lucía Vargas</p>
-          <p className="truncate text-[11px] text-slatey-500">Odontopediatría · 1.2 km</p>
+          <p className="text-[11px] leading-snug text-slatey-500">Odontopediatría · 1.2 km</p>
         </div>
         <span className="flex shrink-0 items-center gap-1 rounded-full bg-success-50 px-2 py-1 text-[10px] font-bold text-success-700">
           <BadgeCheck className="h-3 w-3" aria-hidden /> COP

@@ -95,3 +95,9 @@ input[type="checkbox"], input[type="radio"] {
 @media (prefers-reduced-motion: reduce) {
   .ruta-animada { animation: none; stroke-dasharray: none; }
 }
+
+/* Leaflet usa z-index de 400 a 1000 en sus capas y controles. Sin un contexto propio, el mapa quedaba por encima
+   del tutorial y de otros elementos flotantes de la app. isolation: isolate encierra esos valores dentro del mapa. */
+.leaflet-container {
+  isolation: isolate;
+}

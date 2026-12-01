@@ -3,7 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/System_(3).png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <!-- Sin viewport-fit=cover: así Capacitor (SystemBars) deja siempre el espacio de la barra de estado y de la barra
+         de navegación de Android, en cualquier versión del WebView. Con cover, en WebView 140+ la app se dibujaba debajo. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
     <title>OdontoSystem — Tu sonrisa, en buenas manos</title>
     <meta property="og:image" content="https://bolt.new/static/og_default.png" />
     <meta name="twitter:card" content="summary_large_image" />
