@@ -6,7 +6,7 @@ const paciente: ContextoAcceso = { sessionLoading: false, isAuth: true, perfilLi
 const odontologo: ContextoAcceso = { ...paciente, role: 'dentist' };
 const anonimo: ContextoAcceso = { sessionLoading: false, isAuth: false, perfilListo: false, role: 'patient' };
 
-const SOLO_PACIENTE: Screen[] = ['patientDashboard', 'misCitas', 'notificaciones', 'checkout', 'confirmarCita', 'patientProfile', 'apelacion'];
+const SOLO_PACIENTE: Screen[] = ['patientDashboard', 'misCitas', 'notificaciones', 'checkout', 'confirmarCita', 'patientProfile', 'apelacion', 'ayuda'];
 
 describe('pantallaVisible: PACIENTE vs ODONTOLOGO', () => {
   it.each(SOLO_PACIENTE)('el odontólogo no ve %s', (s) => {

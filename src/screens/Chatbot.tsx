@@ -1,24 +1,42 @@
 import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Send, Bot, Calendar, ShieldCheck, Clock } from 'lucide-react';
+import { ArrowLeft, Send, Bot, Calendar, ShieldCheck, Clock, LifeBuoy } from 'lucide-react';
 import { useApp } from '../storeHooks';
 import type { ChatMessage } from '../types';
 import { enviarMensaje, type OpcionChat } from '@/api/chatbot';
 import { detalleCita } from '@/api/citas';
 import { ApiError } from '@/api/http';
 import { diaLima, horaLima } from '@/lib/format';
+import { PREGUNTAS_FRECUENTES } from '@/lib/ayuda';
 
 /** Mensaje del chat; los del bot pueden traer botones sugeridos (opciones). */
 type ChatItem = ChatMessage & { opciones?: OpcionChat[] };
 
-// Atajos: se envían al backend como cualquier mensaje escrito.
-const QUICK_REPLIES_PACIENTE = [
+// Acciones de ayuda que resuelve la app sin llamar al backend (preguntas frecuentes de src/lib/ayuda.ts)
+const AYUDA_MENU = 'ayuda_menu';
+const AYUDA_PREGUNTA = 'ayuda_pregunta';
+const AYUDA_ABRIR = 'ayuda_abrir';
+/** Las dudas que se ofrecen primero en el chat; el resto está en la pantalla Ayuda. */
+const AYUDA_EN_CHAT = ['reservar', 'deposito', 'cancelar', 'reprogramar', 'strikes', 'constancia'];
+
+const opcionesAyuda = (): OpcionChat[] => [
+  ...PREGUNTAS_FRECUENTES.filter((p) => AYUDA_EN_CHAT.includes(p.id)).map((p) => ({
+    etiqueta: p.pregunta,
+    accion: AYUDA_PREGUNTA,
+    valor: p.id,
+  })),
+  { etiqueta: 'Ver todas las preguntas', accion: AYUDA_ABRIR, valor: null },
+];
+
+// Atajos: se envían al backend como cualquier mensaje escrito, salvo «Ayuda», que responde la app.
+const QUICK_REPLIES_PACIENTE: { label: string; icon: typeof Calendar; accion?: string }[] = [
   { label: 'Buscar odontólogo', icon: Calendar },
   { label: 'Mis citas', icon: Clock },
+  { label: 'Ayuda', icon: LifeBuoy, accion: AYUDA_MENU },
   { label: 'Menú', icon: ShieldCheck },
 ];
 // El odontólogo no reserva por chat: el backend le responde con su agenda.
-const QUICK_REPLIES_ODONTOLOGO = [
+const QUICK_REPLIES_ODONTOLOGO: { label: string; icon: typeof Calendar; accion?: string }[] = [
   { label: 'Mis citas', icon: Clock },
   { label: 'Menú', icon: ShieldCheck },
 ];
@@ -81,6 +99,26 @@ export default function Chatbot() {
       return;
     }
 
+    // Ayuda: la responde la app con las preguntas frecuentes, sin pasar por el backend
+    if (accion === AYUDA_ABRIR) {
+      setScreen('ayuda');
+      return;
+    }
+    if (accion === AYUDA_MENU || accion === AYUDA_PREGUNTA) {
+      const pregunta = accion === AYUDA_PREGUNTA ? PREGUNTAS_FRECUENTES.find((p) => p.id === valor) : undefined;
+      setMessages((prev) => [...prev, { id: String(Date.now()), sender: 'user', text, timestamp: Date.now() }]);
+      setInput('');
+      if (pregunta) {
+        agregarBot(pregunta.respuesta, [
+          { etiqueta: 'Otra duda', accion: AYUDA_MENU, valor: null },
+          { etiqueta: 'Ver todas las preguntas', accion: AYUDA_ABRIR, valor: null },
+        ]);
+      } else {
+        agregarBot('Estas son las dudas más comunes. Toca una y te respondo:', opcionesAyuda());
+      }
+      return;
+    }
+
     setMessages((prev) => [...prev, { id: String(Date.now()), sender: 'user', text, timestamp: Date.now() }]);
     setInput('');
     setTyping(true);
@@ -102,7 +140,7 @@ export default function Chatbot() {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-slatey-50 max-w-md horizontal:max-w-3xl mx-auto relative overflow-hidden">
+    <div className="flex h-full min-h-0 w-full flex-col bg-slatey-50 max-w-md horizontal:max-w-3xl mx-auto relative overflow-hidden">
       {/* Header */}
       <div className="sticky top-0 z-30 glass border-b border-slatey-100 bg-white/80 backdrop-blur-md">
         <div className="flex items-center gap-3 px-4 py-3">
@@ -114,7 +152,7 @@ export default function Chatbot() {
             <ArrowLeft className="w-5 h-5 text-slatey-700" />
           </button>
           <div className="relative">
-            <div className="w-10 h-10 rounded-2xl bg-primary-500 flex items-center justify-center shadow-sm">
+            <div className="w-10 h-10 rounded-full bg-primary-500 flex items-center justify-center shadow-sm">
               <Bot className="w-6 h-6 text-white" />
             </div>
             <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-success-500 border-2 border-white" />
@@ -200,13 +238,14 @@ export default function Chatbot() {
           animate={{ opacity: 1, y: 0 }}
           className="px-4 pb-2 w-full bg-transparent shrink-0"
         >
-          <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+          {/* En dos filas si no caben: con la fila deslizable, «Ayuda» quedaba escondida en el borde */}
+          <div className="flex flex-wrap gap-2 pb-1">
             {quickReplies.map((qr) => {
               const Icon = qr.icon;
               return (
                 <button
                   key={qr.label}
-                  onClick={() => sendMessage(qr.label)}
+                  onClick={() => sendMessage(qr.label, qr.accion)}
                   className="shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-primary-200 text-primary-700 text-xs font-medium hover:bg-primary-50 active:scale-95 transition-all shadow-xs"
                 >
                   <Icon className="w-3.5 h-3.5" />

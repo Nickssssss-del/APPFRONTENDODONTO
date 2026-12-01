@@ -2,7 +2,7 @@ import { type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { useApp } from '@/storeHooks';
 import {
-  Home, Calendar, MessageCircle, Bell, User,
+  Home, Calendar, Bot, Bell, User,
 } from 'lucide-react';
 
 type NavKey = 'patientDashboard' | 'misCitas' | 'chatbot' | 'notificaciones' | 'patientProfile';
@@ -10,7 +10,8 @@ type NavKey = 'patientDashboard' | 'misCitas' | 'chatbot' | 'notificaciones' | '
 const NAV_ITEMS: { key: NavKey; label: string; icon: ReactNode }[] = [
   { key: 'patientDashboard', label: 'Inicio', icon: <Home className="w-5 h-5" /> },
   { key: 'misCitas', label: 'Citas', icon: <Calendar className="w-5 h-5" /> },
-  { key: 'chatbot', label: 'OdontoBot', icon: <MessageCircle className="w-5 h-5" /> },
+  // Mismo ícono y forma (círculo) que el botón de OdontoBot del odontólogo y que el avatar del chat
+  { key: 'chatbot', label: 'OdontoBot', icon: <Bot className="w-6 h-6 horizontal:w-5 horizontal:h-5" /> },
   { key: 'notificaciones', label: 'Notificaciones', icon: <Bell className="w-5 h-5" /> },
   { key: 'patientProfile', label: 'Perfil', icon: <User className="w-5 h-5" /> },
 ];
@@ -40,7 +41,7 @@ export default function PatientBottomNav() {
                   <motion.div
                     whileHover={{ scale: 1.08 }}
                     whileTap={{ scale: 0.92 }}
-                    className={`w-12 h-12 horizontal:w-10 horizontal:h-10 rounded-2xl flex items-center justify-center shadow-lg transition-all duration-200 ${
+                    className={`w-12 h-12 horizontal:w-10 horizontal:h-10 rounded-full flex items-center justify-center text-white ring-4 ring-white shadow-lg transition-all duration-200 ${
                       active ? 'bg-gradient-to-br from-primary-500 to-success-500 shadow-primary-500/40' : 'bg-primary-500 shadow-primary-500/30'
                     }`}
                   >

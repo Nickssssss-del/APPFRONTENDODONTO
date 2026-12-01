@@ -12,6 +12,7 @@ const SOLO_PACIENTE = new Set<Screen>([
   'confirmarCita',
   'patientProfile',
   'apelacion',
+  'ayuda',
 ]);
 
 const SOLO_ODONTOLOGO = new Set<Screen>(['dentistPanel']);
