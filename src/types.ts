@@ -14,7 +14,8 @@ export type Screen =
   | 'dentistProfile'
   | 'patientProfile'
   | 'confirmarCita'
-  | 'apelacion';
+  | 'apelacion'
+  | 'ayuda';
 
 export type Treatment = {
   id: string;

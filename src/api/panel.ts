@@ -256,7 +256,15 @@ export async function guardarArchivo(blob: Blob, nombre: string) {
     ]);
     const data = await blobABase64(blob);
     const { uri } = await Filesystem.writeFile({ path: nombre, data, directory: Directory.Cache });
-    await Share.share({ title: nombre, files: [uri] });
+    try {
+      // Abre el menú de Android para guardar, abrir o enviar el archivo
+      await Share.share({ title: nombre, files: [uri] });
+    } catch (e) {
+      // Android responde «Share canceled» al cerrar el menú y también con opciones que no abren otra app
+      // (copiar, algunas acciones rápidas). El archivo ya se descargó bien: no es un error para el usuario.
+      if (/cancel/i.test(e instanceof Error ? e.message : String(e))) return;
+      throw e;
+    }
     return;
   }
   const url = URL.createObjectURL(blob);

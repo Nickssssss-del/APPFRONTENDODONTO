@@ -27,7 +27,12 @@ export function ComprobantesTab({ citas, onReserve }: Props) {
     try {
       await guardarArchivo(await descargarConstancia(c.id), `constancia-${c.id.slice(0, 8)}.pdf`);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'No se pudo descargar la constancia.');
+      // Fuera de la API se muestra el motivo técnico: sin él no se puede saber qué falló en el celular
+      setError(
+        e instanceof ApiError
+          ? e.message
+          : `No se pudo descargar la constancia${e instanceof Error && e.message ? ` (${e.message})` : ''}.`,
+      );
     } finally {
       setBajando(null);
     }
@@ -62,7 +67,7 @@ export function ComprobantesTab({ citas, onReserve }: Props) {
           </motion.div>
         ))}
       </div>
-      <p className="text-[11px] text-slatey-500 text-center pb-2">La constancia acredita el pago del depósito. La boleta o factura del servicio la emite el odontólogo.</p>
+      <p className="text-[11px] text-slatey-500 text-center pb-2">La constancia acredita el pago del depósito. La boleta o factura del servicio la emite el odontólogo. Al descargarla se abre el menú de tu celular para guardarla o compartirla.</p>
     </div>
   );
 }

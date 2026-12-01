@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LogOut, Phone, Check } from 'lucide-react';
+import { LogOut, Phone, Check, LifeBuoy, ChevronRight } from 'lucide-react';
 import { Button, Input } from '@/components/ui';
 import { useApp } from '@/storeHooks';
 import { ApiError } from '@/api/http';
@@ -14,7 +14,7 @@ interface Props {
 
 /** Ajustes: teléfono (PATCH /api/usuarios/yo), verificación de correo, privacidad, eliminar cuenta y cerrar sesión. */
 export function SettingsSection({ onLogout, onCuentaEliminada }: Props) {
-  const { user, setUser } = useApp();
+  const { user, setUser, setScreen } = useApp();
   const [telefono, setTelefono] = useState(user.phone);
   const [guardando, setGuardando] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
@@ -44,6 +44,20 @@ export function SettingsSection({ onLogout, onCuentaEliminada }: Props) {
           <Check className="w-4 h-4" /> Guardar teléfono
         </Button>
       </div>
+
+      <button
+        onClick={() => setScreen('ayuda')}
+        className="w-full flex items-center gap-3 bg-white rounded-2xl border border-slatey-100 p-4 text-left hover:border-primary-200 transition-colors"
+      >
+        <span className="flex w-10 h-10 shrink-0 items-center justify-center rounded-full bg-primary-50 text-primary-600">
+          <LifeBuoy className="w-5 h-5" aria-hidden />
+        </span>
+        <span className="flex-1 min-w-0">
+          <span className="block text-sm font-bold text-slatey-900">Ayuda</span>
+          <span className="block text-xs text-slatey-500">Preguntas frecuentes, tutorial y OdontoBot</span>
+        </span>
+        <ChevronRight className="w-4 h-4 text-slatey-400" aria-hidden />
+      </button>
 
       <CuentaSection onEliminada={onCuentaEliminada} />
 

@@ -17,6 +17,8 @@ import DentistProfile from './screens/DentistProfile';
 import PatientProfile from './screens/PatientProfile';
 import ConfirmarCita from './screens/ConfirmarCita';
 import ApelacionScreen from './screens/ApelacionScreen';
+import Ayuda from './screens/Ayuda';
+import { CLAVE_TUTORIAL_PACIENTE } from './lib/ayuda';
 import DiagnosticoConexion from './screens/DiagnosticoConexion';
 import SettingsModal from './components/SettingsModal';
 import AvisosSistema from './components/AvisosSistema';
@@ -81,11 +83,13 @@ const PATIENT_SCREENS = new Set<Screen>([
   'confirmarCita',
   'chatbot',
   'patientProfile',
+  'ayuda',
 ]);
 
 const patientTourConfig: TourConfig = {
   key: 'patient',
-  storageKey: 'tour_paciente_visto',
+  // La misma clave usa «Ver el tutorial otra vez» (pantalla Ayuda)
+  storageKey: CLAVE_TUTORIAL_PACIENTE,
   steps: [
     {
       id: 'nav-inicio',
@@ -212,6 +216,7 @@ function AppContent() {
                 {visible === 'patientProfile' && <PatientProfile />}
                 {visible === 'confirmarCita' && <ConfirmarCita />}
                 {visible === 'apelacion' && <ApelacionScreen />}
+                {visible === 'ayuda' && <Ayuda />}
               </motion.div>
             </AnimatePresence>
           </ErrorBoundary>
