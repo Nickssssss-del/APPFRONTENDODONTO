@@ -8,11 +8,11 @@ import {
 import { useApp } from '@/storeHooks';
 import { Badge, Button, Modal } from '@/components/ui';
 import { useAsync } from '@/hooks/useAsync';
-import { misCitas, cancelarCita, type CitaApi, type EstadoCita } from '@/api/citas';
+import { misCitas, misPropuestas, cancelarCita, type CitaApi, type EstadoCita, type PropuestaCambio } from '@/api/citas';
 import { ApiError, conCopiaOffline } from '@/api/http';
 import { diaLima, horaLima, soles, segundosHasta, ETIQUETA_ESTADO } from '@/lib/format';
-import { ReprogramarModal, AsistenciaModal, ReembolsosModal } from '@/components/citas/ModalesCita';
-import { puedeReprogramar, puedeResponderAsistencia, puedeVerReembolsos } from '@/components/citas/reglas';
+import { ReprogramarModal, AsistenciaModal, ReembolsosModal, PropuestaModal } from '@/components/citas/ModalesCita';
+import { puedeReprogramar, puedeResponderAsistencia, puedeVerReembolsos, propuestaAbierta } from '@/components/citas/reglas';
 import { NuevoReclamo } from '@/components/reclamos/MisReclamos';
 
 type Acciones = {
@@ -198,6 +198,11 @@ export default function PatientAppointments() {
   const upcoming = appointments.filter((a) => a.period === 'upcoming');
   const past = appointments.filter((a) => a.period === 'past');
   const visibleAppointments = period === 'upcoming' ? upcoming : past;
+  // Cambios de horario que propuso el odontólogo y esperan tu respuesta (se recargan con las citas).
+  // Si falla (sin internet o backend antiguo) simplemente no se muestran.
+  const propuestas = useAsync((signal) => misPropuestas(signal).catch(() => [] as PropuestaCambio[]), [citas.data]);
+  const pendientes = (propuestas.data ?? []).filter((p) => p.estado === 'PENDIENTE' && propuestaAbierta(p.venceEn));
+  const [aResponder, setAResponder] = useState<PropuestaCambio | null>(null);
 
   // Cancelación con motivo opcional
   const [aCancelar, setACancelar] = useState<PatientAppointment | null>(null);
@@ -302,6 +307,21 @@ export default function PatientAppointments() {
           ))}
         </div>
 
+        {pendientes.map((p) => (
+          <section key={p.id} aria-label="Cambio de horario propuesto" className="rounded-2xl border-2 border-accent-200 bg-accent-50 p-4">
+            <div className="flex items-start gap-3">
+              <CalendarClock className="mt-0.5 h-5 w-5 flex-shrink-0 text-accent-700" aria-hidden="true" />
+              <div className="min-w-0 flex-1">
+                <h3 className="text-sm font-bold text-slatey-900">Tu odontólogo propone cambiar tu cita</h3>
+                <p className="mt-0.5 text-xs text-slatey-600">
+                  {p.servicio} con {p.odontologo} · {diaLima(p.inicioActual)}, {horaLima(p.inicioActual)}. Responde antes del {diaLima(p.venceEn)}, {horaLima(p.venceEn)}.
+                </p>
+              </div>
+            </div>
+            <Button size="sm" fullWidth className="mt-3" onClick={() => setAResponder(p)}>Ver horarios</Button>
+          </section>
+        ))}
+
         {aviso && (
           <p role="status" className="rounded-2xl border border-success-100 bg-success-50 px-4 py-3 text-xs font-semibold text-success-700">{aviso}</p>
         )}
@@ -374,6 +394,19 @@ export default function PatientAppointments() {
         cita={aReprogramar}
         onClose={() => setAReprogramar(null)}
         onHecho={() => { setAReprogramar(null); setAviso('Cita reprogramada. Te enviamos la nueva fecha por correo.'); citas.reload(); }}
+      />
+      <PropuestaModal
+        propuesta={aResponder}
+        onClose={() => setAResponder(null)}
+        onHecho={(r) => {
+          setAResponder(null);
+          setAviso(
+            r === 'aceptada' ? 'Listo, tu cita quedó en el nuevo horario. Te enviamos la confirmación por correo.'
+              : r === 'otro' ? 'Pediste otro horario. Te avisaremos cuando el odontólogo lo confirme.'
+              : 'Cita cancelada. Te devolveremos el depósito completo.',
+          );
+          citas.reload();
+        }}
       />
       <AsistenciaModal cita={aAsistencia} onClose={() => setAAsistencia(null)} onHecho={citas.reload} />
       <ReembolsosModal cita={aReembolsos} onClose={() => setAReembolsos(null)} />
