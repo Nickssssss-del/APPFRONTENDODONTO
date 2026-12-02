@@ -23,7 +23,8 @@ type DashboardProps = {
   onGoToPatient: (pacienteId: string) => void;
 };
 
-const ESTADOS_ACTIVOS = new Set(['PENDIENTE_CONFIRMACION', 'CONFIRMADA', 'COMPLETADA', 'REPROGRAMADA']);
+// Sin REPROGRAMADA: es la cita vieja que se movió; contarla duplicaría la nueva.
+const ESTADOS_ACTIVOS = new Set(['PENDIENTE_CONFIRMACION', 'CONFIRMADA', 'COMPLETADA']);
 
 function IncomeBar({ day, income, heightPct, index }: { day: string; income: number; heightPct: number; index: number }) {
   const [hovered, setHovered] = useState(false);

@@ -14,6 +14,7 @@ import { apelarInasistencia, miReputacion } from '../api/panel';
 import { diaLima, fechaIsoLima, horaLima, soles, ETIQUETA_ESTADO } from '../lib/format';
 import { misPropuestas, type CitaApi, type PropuestaCambio } from '../api/citas';
 import { propuestaAbierta } from '@/components/citas/reglas';
+import { notasReprogramacion } from '@/lib/reprogramacion';
 import PatientMap, { type EstadoUbicacion, type PinOdontologo } from '@/components/PatientMap';
 import { urlComoLlegar } from '@/lib/rutas';
 
@@ -88,14 +89,16 @@ export default function PatientDashboard() {
   const propuestas = useAsync((signal) => misPropuestas(signal).catch(() => [] as PropuestaCambio[]), [citas]);
   const porResponder = (propuestas.data ?? []).filter((p) => p.estado === 'PENDIENTE' && propuestaAbierta(p.venceEn));
 
-  // Próxima cita real: la más cercana en el futuro que no esté cancelada.
+  // Próxima cita real: la más cercana en el futuro que siga en pie. REPROGRAMADA es la cita vieja que se movió
+  // a otra fecha: ya no se atiende, así que no cuenta (la nueva es la que se muestra).
   const proxima: CitaApi | undefined = useMemo(
     () =>
       citas
-        .filter((c) => ['PENDIENTE_PAGO', 'PENDIENTE_CONFIRMACION', 'CONFIRMADA', 'REPROGRAMADA'].includes(c.estado) && new Date(c.fin).getTime() > Date.now())
+        .filter((c) => ['PENDIENTE_PAGO', 'PENDIENTE_CONFIRMACION', 'CONFIRMADA'].includes(c.estado) && new Date(c.fin).getTime() > Date.now())
         .sort((a, b) => a.inicio.localeCompare(b.inicio))[0],
     [citas],
   );
+  const notaProxima = useMemo(() => (proxima ? notasReprogramacion(citas).get(proxima.id) : undefined), [citas, proxima]);
   const esHoy = proxima ? fechaIsoLima(proxima.inicio) === fechaIsoLima(new Date()) : false;
 
   // Apelaciones: solo citas con inasistencia penalizada de los últimos 7 días.
@@ -202,6 +205,7 @@ export default function PatientDashboard() {
               </div>
               <p className="text-sm font-semibold text-primary-50">{proxima.odontologo.nombre}</p>
               <p className="text-xs text-primary-200 mt-0.5">{proxima.servicio.titulo}</p>
+              {notaProxima && <p className="text-xs font-semibold text-primary-50 mt-1">{notaProxima}</p>}
               {(proxima.odontologo.direccion || proxima.odontologo.distrito) && (
                 <p className="text-xs text-primary-200 mt-1 flex items-center gap-1"><MapPin className="w-3 h-3" /> {[proxima.odontologo.direccion, proxima.odontologo.distrito].filter(Boolean).join(', ')}</p>
               )}

@@ -14,6 +14,7 @@ import { diaLima, horaLima, soles, segundosHasta, ETIQUETA_ESTADO } from '@/lib/
 import { ReprogramarModal, AsistenciaModal, ReembolsosModal, PropuestaModal } from '@/components/citas/ModalesCita';
 import { puedeReprogramar, puedeResponderAsistencia, puedeVerReembolsos, propuestaAbierta } from '@/components/citas/reglas';
 import { NuevoReclamo } from '@/components/reclamos/MisReclamos';
+import { notasReprogramacion } from '@/lib/reprogramacion';
 
 type Acciones = {
   onCancel: (a: PatientAppointment) => void;
@@ -39,13 +40,15 @@ type PatientAppointment = {
   cancelable: boolean;
   /** PENDIENTE_PAGO con tiempo restante: se puede ir a pagar. */
   payable: boolean;
+  /** "Se movió al…" o "Reprogramada desde el…": une la cita original con la nueva. */
+  notaReprogramacion?: string | undefined;
   raw: CitaApi;
 };
 
 const ACTIVAS: EstadoCita[] = ['PENDIENTE_PAGO', 'PENDIENTE_CONFIRMACION', 'CONFIRMADA'];
 
 /** Cita del backend → fila que ya sabe dibujar la tarjeta. */
-function aFila(c: CitaApi): PatientAppointment {
+function aFila(c: CitaApi, notas: Map<string, string>): PatientAppointment {
   const activa = ACTIVAS.includes(c.estado);
   const futura = new Date(c.fin).getTime() > Date.now();
   const sinEmpezar = new Date(c.inicio).getTime() > Date.now();
@@ -63,6 +66,7 @@ function aFila(c: CitaApi): PatientAppointment {
     period: activa && futura ? 'upcoming' : 'past',
     cancelable: activa && sinEmpezar,
     payable: c.estado === 'PENDIENTE_PAGO' && segundosHasta(c.pagarAntesDe) > 0,
+    notaReprogramacion: notas.get(c.id),
     raw: c,
   };
 }
@@ -106,6 +110,11 @@ function AppointmentCard({ appointment, onCancel, onPay, onReschedule, onAttenda
           </div>
           <h3 className="mt-0.5 truncate text-sm font-bold text-slatey-900">{appointment.dentistName}</h3>
           <p className="mt-0.5 truncate text-xs text-slatey-500">{appointment.treatment}</p>
+          {appointment.notaReprogramacion && (
+            <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-accent-700">
+              <RotateCcw className="h-3 w-3 flex-shrink-0" aria-hidden="true" /> {appointment.notaReprogramacion}
+            </p>
+          )}
           <div className="mt-2 flex flex-wrap gap-1.5">
             <Badge variant={status.variant} size="sm">
               <StatusIcon className="h-3 w-3" /> {ETIQUETA_ESTADO[appointment.status]}
@@ -194,7 +203,11 @@ export default function PatientAppointments() {
   const [period, setPeriod] = useState<'upcoming' | 'past'>('upcoming');
   // DEF-08: sin conexión muestra la última copia guardada de las citas (la misma que guarda el store).
   const citas = useAsync(() => conCopiaOffline('citas', misCitas), []);
-  const appointments = useMemo(() => (citas.data ?? []).map(aFila), [citas.data]);
+  const appointments = useMemo(() => {
+    const lista = citas.data ?? [];
+    const notas = notasReprogramacion(lista);
+    return lista.map((c) => aFila(c, notas));
+  }, [citas.data]);
   const upcoming = appointments.filter((a) => a.period === 'upcoming');
   const past = appointments.filter((a) => a.period === 'past');
   const visibleAppointments = period === 'upcoming' ? upcoming : past;
