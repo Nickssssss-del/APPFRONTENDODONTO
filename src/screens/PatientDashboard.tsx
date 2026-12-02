@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Clock, MapPin, Star, Lock, FileText, AlertCircle, MessageCircle, Settings, Calendar, Upload, ArrowRight,
-  CheckCircle2, Navigation, Loader2, Stethoscope,
+  CheckCircle2, Navigation, Loader2, Stethoscope, CalendarClock,
 } from 'lucide-react';
 import { useApp } from '../storeHooks';
 import { Button, Badge, Modal } from '../components/ui';
@@ -12,7 +12,8 @@ import { ApiError } from '../api/http';
 import { buscarOdontologos, obtenerOdontologo } from '../api/catalog';
 import { apelarInasistencia, miReputacion } from '../api/panel';
 import { diaLima, fechaIsoLima, horaLima, soles, ETIQUETA_ESTADO } from '../lib/format';
-import type { CitaApi } from '../api/citas';
+import { misPropuestas, type CitaApi, type PropuestaCambio } from '../api/citas';
+import { propuestaAbierta } from '@/components/citas/reglas';
 import PatientMap, { type EstadoUbicacion, type PinOdontologo } from '@/components/PatientMap';
 import { urlComoLlegar } from '@/lib/rutas';
 
@@ -83,6 +84,9 @@ export default function PatientDashboard() {
     return perfiles.filter((p): p is PinOdontologo => p !== null);
   }, [idsCercanos]);
   const reputacion = useAsync((signal) => miReputacion(signal), []);
+  // Cambios de horario propuestos por el odontólogo que esperan tu respuesta (se responden en «Mis citas»).
+  const propuestas = useAsync((signal) => misPropuestas(signal).catch(() => [] as PropuestaCambio[]), [citas]);
+  const porResponder = (propuestas.data ?? []).filter((p) => p.estado === 'PENDIENTE' && propuestaAbierta(p.venceEn));
 
   // Próxima cita real: la más cercana en el futuro que no esté cancelada.
   const proxima: CitaApi | undefined = useMemo(
@@ -158,6 +162,25 @@ export default function PatientDashboard() {
       </div>
 
       <div className="max-w-md horizontal:max-w-3xl mx-auto px-4 py-5 space-y-5">
+        {porResponder.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setScreen('misCitas')}
+            className="flex w-full items-start gap-3 rounded-2xl border-2 border-accent-200 bg-accent-50 p-4 text-left"
+          >
+            <CalendarClock className="mt-0.5 h-5 w-5 flex-shrink-0 text-accent-700" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-bold text-slatey-900">
+                {porResponder.length > 1 ? `Tienes ${porResponder.length} cambios de horario por responder` : 'Tu odontólogo propone cambiar tu cita'}
+              </span>
+              <span className="mt-0.5 block text-xs text-slatey-600">
+                {porResponder[0].servicio} · {diaLima(porResponder[0].inicioActual)}, {horaLima(porResponder[0].inicioActual)}. Toca para elegir el nuevo horario.
+              </span>
+            </span>
+            <ArrowRight className="mt-0.5 h-4 w-4 flex-shrink-0 text-accent-700" aria-hidden="true" />
+          </button>
+        )}
+
         {/* Próxima cita */}
         {proxima ? (
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="bg-gradient-to-br from-primary-500 to-primary-600 rounded-3xl p-5 text-white shadow-lg shadow-primary-500/20">
