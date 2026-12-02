@@ -12,3 +12,6 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+/** versionName de android/app/build.gradle, puesto por Vite al compilar (vite.config.ts). */
+declare const __APP_VERSION__: string;
