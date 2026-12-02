@@ -16,7 +16,8 @@ interface Props {
   onAppeal: () => void;
 }
 
-const FUTURAS = new Set(['PENDIENTE_CONFIRMACION', 'CONFIRMADA', 'REPROGRAMADA']);
+// REPROGRAMADA es la cita vieja que se movió: la que se atiende es la nueva.
+const FUTURAS = new Set(['PENDIENTE_CONFIRMACION', 'CONFIRMADA']);
 
 export function ResumenTab({ citas, strikes, limiteStrikes, onReserve, onViewDentist, onCancel, onAppeal }: Props) {
   const ahora = Date.now();
