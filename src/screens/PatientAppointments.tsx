@@ -42,13 +42,15 @@ type PatientAppointment = {
   payable: boolean;
   /** "Se movió al…" o "Reprogramada desde el…": une la cita original con la nueva. */
   notaReprogramacion?: string | undefined;
+  /** Le queda su reprogramación (los cambios por propuesta del odontólogo no la gastan). */
+  reprogramable: boolean;
   raw: CitaApi;
 };
 
 const ACTIVAS: EstadoCita[] = ['PENDIENTE_PAGO', 'PENDIENTE_CONFIRMACION', 'CONFIRMADA'];
 
 /** Cita del backend → fila que ya sabe dibujar la tarjeta. */
-function aFila(c: CitaApi, notas: Map<string, string>): PatientAppointment {
+function aFila(c: CitaApi, notas: Map<string, string>, todas: CitaApi[]): PatientAppointment {
   const activa = ACTIVAS.includes(c.estado);
   const futura = new Date(c.fin).getTime() > Date.now();
   const sinEmpezar = new Date(c.inicio).getTime() > Date.now();
@@ -67,6 +69,7 @@ function aFila(c: CitaApi, notas: Map<string, string>): PatientAppointment {
     cancelable: activa && sinEmpezar,
     payable: c.estado === 'PENDIENTE_PAGO' && segundosHasta(c.pagarAntesDe) > 0,
     notaReprogramacion: notas.get(c.id),
+    reprogramable: puedeReprogramar(c, todas),
     raw: c,
   };
 }
@@ -169,13 +172,13 @@ function AppointmentCard({ appointment, onCancel, onPay, onReschedule, onAttenda
               <UserCheck className="h-3.5 w-3.5" aria-hidden="true" /> ¿Te atendieron?
             </Button>
           )}
-          {puedeReprogramar(appointment.raw) && (
+          {appointment.reprogramable && (
             <Button variant="outline" size="sm" className="w-full text-xs font-semibold px-2 py-2.5 rounded-xl" onClick={() => onReschedule(appointment)}>
               <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" /> Reprogramar
             </Button>
           )}
           {appointment.cancelable && (
-            <Button variant="outline" size="sm" className={`${puedeReprogramar(appointment.raw) ? '' : 'col-span-2 '}w-full text-xs font-semibold px-2 py-2.5 rounded-xl`} onClick={() => onCancel(appointment)}>
+            <Button variant="outline" size="sm" className={`${appointment.reprogramable ? '' : 'col-span-2 '}w-full text-xs font-semibold px-2 py-2.5 rounded-xl`} onClick={() => onCancel(appointment)}>
               Cancelar cita
             </Button>
           )}
@@ -206,7 +209,7 @@ export default function PatientAppointments() {
   const appointments = useMemo(() => {
     const lista = citas.data ?? [];
     const notas = notasReprogramacion(lista);
-    return lista.map((c) => aFila(c, notas));
+    return lista.map((c) => aFila(c, notas, lista));
   }, [citas.data]);
   const upcoming = appointments.filter((a) => a.period === 'upcoming');
   const past = appointments.filter((a) => a.period === 'past');

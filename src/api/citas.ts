@@ -23,6 +23,8 @@ export type CitaApi = {
   creadoEn: string;
   /** Si nació de una reprogramación: la cita original (que quedó REPROGRAMADA). Solo se reprograma una vez. */
   citaOrigenId?: string | null;
+  /** true si nació de un cambio que propuso el odontólogo y el paciente aceptó: no gasta su reprogramación. */
+  cambioPorPropuesta?: boolean;
 };
 
 export type PagoApi = {

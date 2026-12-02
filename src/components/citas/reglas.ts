@@ -4,10 +4,26 @@ export const HORA = 3_600_000;
 
 /* ───────── Reglas (las mismas que valida el backend) ───────── */
 
-/** Una sola vez, hasta 24 h antes, si está CONFIRMADA o PENDIENTE_CONFIRMACION. */
-export const puedeReprogramar = (c: CitaApi) =>
+/**
+ * Cuántas veces el paciente ya reprogramó esta cita, recorriendo la cadena original → nueva. Los cambios que propuso
+ * el odontólogo y el paciente aceptó no cuentan (igual que en el backend). Si falta un eslabón en la lista, se cuenta
+ * como reprogramación: mejor no mostrar el botón que mostrar uno que el backend rechace.
+ */
+export function reprogramacionesUsadas(c: CitaApi, citas: CitaApi[] = []): number {
+  const porId = new Map(citas.map((x) => [x.id, x]));
+  let usadas = 0;
+  let actual: CitaApi | undefined = c;
+  for (let pasos = 0; actual?.citaOrigenId && pasos < 50; pasos++) {
+    if (!actual.cambioPorPropuesta) usadas++;
+    actual = porId.get(actual.citaOrigenId);
+  }
+  return usadas;
+}
+
+/** Una sola vez, hasta 24 h antes, si está CONFIRMADA o PENDIENTE_CONFIRMACION. `citas`: todas las del paciente. */
+export const puedeReprogramar = (c: CitaApi, citas: CitaApi[] = []) =>
   (c.estado === 'CONFIRMADA' || c.estado === 'PENDIENTE_CONFIRMACION') &&
-  !c.citaOrigenId &&
+  reprogramacionesUsadas(c, citas) === 0 &&
   new Date(c.inicio).getTime() - Date.now() >= 24 * HORA;
 
 /** "¿Te atendieron?": desde 15 min después del inicio hasta 72 h después del fin. */
