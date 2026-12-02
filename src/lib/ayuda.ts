@@ -73,6 +73,12 @@ export const PREGUNTAS_FRECUENTES: PreguntaFrecuente[] = [
       'Sí. Solo aparecen profesionales con colegiatura validada ante el Colegio Odontológico del Perú (COP). Lo ves en la insignia «COP» de cada perfil.',
   },
   {
+    id: 'notificaciones',
+    pregunta: 'No me llegan las notificaciones, ¿qué hago?',
+    respuesta:
+      'Revisa en Ajustes → Apps → OdontoSystem → Notificaciones que estén permitidas. Luego cierra sesión en la app y vuelve a entrar: tu celular se registra para recibir avisos al iniciar sesión. Los avisos también te llegan por correo.',
+  },
+  {
     id: 'problema',
     pregunta: 'Tuve un problema con una cita, ¿a quién aviso?',
     respuesta:
