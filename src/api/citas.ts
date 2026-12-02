@@ -115,3 +115,36 @@ export type ConfiguracionPagos = {
   metodos: MetodoDisponible[];
 };
 export const configuracionPagos = () => api<ConfiguracionPagos>('/api/public/pagos/config', { auth: false });
+
+/* ───────── Propuesta de cambio de horario (la hace el odontólogo; el paciente decide) ───────── */
+
+export type PropuestaCambio = {
+  id: string;
+  citaId: string;
+  estado: 'PENDIENTE' | 'ACEPTADA' | 'RECHAZADA' | 'VENCIDA' | 'ANULADA';
+  /** 1 a 3 turnos libres que propone el odontólogo (inicio exacto, con zona horaria). */
+  horarios: string[];
+  mensaje?: string | null;
+  /** Hasta cuándo puede responder (2 h antes de la cita). Si no responde, se cancela con devolución completa. */
+  venceEn: string;
+  creadoEn: string;
+  inicioActual: string;
+  odontologoId: string;
+  odontologo: string;
+  servicioId: string;
+  servicio: string;
+  paciente: string;
+  citaNuevaId?: string | null;
+};
+
+/** Propuestas que esperan tu respuesta. */
+export const misPropuestas = (signal?: AbortSignal) => api<PropuestaCambio[]>('/api/citas/mias/propuestas', { signal });
+/**
+ * Acepta un horario propuesto (la cita queda como estaba: confirmada) u otro turno libre que elijas
+ * (queda por confirmar por el odontólogo). El depósito pasa a la nueva cita y NO gasta tu reprogramación.
+ */
+export const aceptarPropuesta = (citaId: string, inicio: string) =>
+  api<CitaApi>(`/api/citas/${citaId}/propuesta/aceptar`, { method: 'POST', body: { inicio } });
+/** Ningún horario te sirve: la cita se cancela con devolución completa del depósito y sin falta. */
+export const rechazarPropuesta = (citaId: string) =>
+  api<CitaApi>(`/api/citas/${citaId}/propuesta/rechazar`, { method: 'POST' });

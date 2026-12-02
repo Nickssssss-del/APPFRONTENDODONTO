@@ -5,10 +5,11 @@ import { useAsync } from '@/hooks/useAsync';
 import { ApiError } from '@/api/http';
 import { obtenerDisponibilidad } from '@/api/catalog';
 import {
-  reprogramarCita, responderAsistencia, reembolsosDeCita, type CitaApi, type EstadoReembolso,
+  reprogramarCita, responderAsistencia, reembolsosDeCita, aceptarPropuesta, rechazarPropuesta,
+  type CitaApi, type EstadoReembolso, type PropuestaCambio,
 } from '@/api/citas';
 import { diaLima, horaLima, proximosDias, soles } from '@/lib/format';
-import { HORA } from './reglas';
+import { HORA, turnosParaPropuesta } from './reglas';
 
 const mensaje = (e: unknown, defecto: string) => (e instanceof ApiError ? e.message : defecto);
 
@@ -80,6 +81,142 @@ export function ReprogramarModal({ cita, onClose, onHecho }: { cita: CitaApi | n
             <Button variant="outline" onClick={onClose} disabled={guardando}>Volver</Button>
             <Button loading={guardando} disabled={!turno} onClick={confirmar}>Confirmar</Button>
           </div>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+/* ───────── Propuesta de cambio del odontólogo ───────── */
+
+type ResultadoPropuesta = 'aceptada' | 'otro' | 'rechazada';
+
+export function PropuestaModal({
+  propuesta, onClose, onHecho,
+}: { propuesta: PropuestaCambio | null; onClose: () => void; onHecho: (r: ResultadoPropuesta) => void }) {
+  const [vista, setVista] = useState<'propuestos' | 'otro' | 'rechazar'>('propuestos');
+  const dias = proximosDias(30);
+  const [fecha, setFecha] = useState(dias[0].fecha);
+  const [turno, setTurno] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const disponibilidad = useAsync(
+    (signal) =>
+      propuesta && vista === 'otro'
+        ? obtenerDisponibilidad(propuesta.odontologoId, propuesta.servicioId, fecha, signal)
+        : Promise.resolve(null),
+    [propuesta?.id, vista, fecha],
+  );
+  const libres = propuesta ? turnosParaPropuesta(disponibilidad.data?.turnos ?? [], propuesta.inicioActual) : [];
+
+  const cerrar = () => {
+    if (enviando) return;
+    setVista('propuestos');
+    setTurno(null);
+    setError(null);
+    onClose();
+  };
+
+  const enviar = async (accion: () => Promise<unknown>, resultado: ResultadoPropuesta) => {
+    setEnviando(true);
+    setError(null);
+    try {
+      await accion();
+      setVista('propuestos');
+      setTurno(null);
+      onHecho(resultado);
+    } catch (e) {
+      setError(mensaje(e, 'No se pudo enviar tu respuesta.'));
+      if (e instanceof ApiError && e.status === 409 && vista === 'otro') disponibilidad.reload();
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  const botonTurno = (inicio: string, etiqueta: string) => (
+    <button key={inicio} type="button" aria-pressed={turno === inicio} onClick={() => setTurno(inicio)}
+      className={`min-h-[44px] rounded-xl border-2 px-3 text-sm font-semibold ${turno === inicio ? 'border-primary-400 bg-primary-50 text-primary-700' : 'border-slatey-200 bg-white text-slatey-600'}`}>
+      {etiqueta}
+    </button>
+  );
+
+  return (
+    <Modal open={!!propuesta} onClose={cerrar} title={vista === 'rechazar' ? 'Cancelar la cita' : 'Elige tu nuevo horario'}>
+      {propuesta && (
+        <div className="space-y-4">
+          {vista === 'propuestos' && (
+            <>
+              <p className="text-sm text-slatey-600">
+                {propuesta.odontologo} no podrá atenderte el {diaLima(propuesta.inicioActual)} a las {horaLima(propuesta.inicioActual)} ({propuesta.servicio}).
+                Tu cita sigue igual hasta que elijas.
+              </p>
+              {propuesta.mensaje && (
+                <blockquote className="rounded-xl border-l-4 border-primary-300 bg-primary-50 px-3 py-2 text-sm text-slatey-700">“{propuesta.mensaje}”</blockquote>
+              )}
+              <div role="group" aria-label="Horarios propuestos" className="grid gap-2">
+                {propuesta.horarios.map((h) => botonTurno(h, `${diaLima(h)} · ${horaLima(h)}`))}
+              </div>
+              <p className="text-xs text-slatey-500">
+                Tu depósito pasa a la nueva cita y no gasta tu reprogramación. Responde antes del {diaLima(propuesta.venceEn)}, {horaLima(propuesta.venceEn)}; si no, la cita se cancela con devolución completa.
+              </p>
+            </>
+          )}
+
+          {vista === 'otro' && (
+            <>
+              <p className="text-sm text-slatey-600">Elige cualquier horario libre de {propuesta.odontologo}. El odontólogo deberá confirmarlo.</p>
+              <div role="group" aria-label="Día" className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
+                {dias.map((d) => (
+                  <button key={d.fecha} type="button" aria-pressed={fecha === d.fecha} onClick={() => { setFecha(d.fecha); setTurno(null); }}
+                    className={`min-h-[44px] flex-shrink-0 rounded-xl border-2 px-3 text-xs font-semibold ${fecha === d.fecha ? 'border-primary-400 bg-primary-500 text-white' : 'border-slatey-200 bg-white text-slatey-600'}`}>
+                    {d.etiqueta}
+                  </button>
+                ))}
+              </div>
+              {disponibilidad.loading ? (
+                <div className="flex items-center justify-center gap-2 py-4 text-sm text-slatey-500"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Buscando horarios…</div>
+              ) : disponibilidad.error ? (
+                <p role="alert" className="text-sm text-error-600">{disponibilidad.error}</p>
+              ) : libres.length === 0 ? (
+                <p className="rounded-xl bg-accent-50 p-3 text-sm text-accent-700">No hay horarios libres este día.</p>
+              ) : (
+                <div role="group" aria-label="Hora" className="grid grid-cols-4 gap-2">
+                  {libres.map((t) => botonTurno(t.inicio, horaLima(t.inicio)))}
+                </div>
+              )}
+            </>
+          )}
+
+          {vista === 'rechazar' && (
+            <p className="text-sm text-slatey-600">
+              Si ningún horario te sirve, cancelamos tu cita del {diaLima(propuesta.inicioActual)} a las {horaLima(propuesta.inicioActual)}. Te devolvemos el depósito completo y no cuenta como falta.
+            </p>
+          )}
+
+          {error && <p role="alert" className="text-xs font-semibold text-error-600">{error}</p>}
+
+          {vista === 'rechazar' ? (
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="outline" onClick={() => setVista('propuestos')} disabled={enviando}>Volver</Button>
+              <Button variant="danger" loading={enviando} onClick={() => enviar(() => rechazarPropuesta(propuesta.citaId), 'rechazada')}>Cancelar con devolución</Button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <Button fullWidth loading={enviando} disabled={!turno}
+                onClick={() => turno && enviar(() => aceptarPropuesta(propuesta.citaId, turno), vista === 'otro' ? 'otro' : 'aceptada')}>
+                {vista === 'otro' ? 'Pedir este horario' : 'Aceptar horario'}
+              </Button>
+              {vista === 'propuestos' ? (
+                <div className="grid grid-cols-2 gap-2">
+                  <Button variant="outline" size="sm" disabled={enviando} onClick={() => { setVista('otro'); setTurno(null); setError(null); }}>Elegir otro horario</Button>
+                  <Button variant="ghost" size="sm" className="text-error-600" disabled={enviando} onClick={() => { setVista('rechazar'); setError(null); }}>Ninguno me sirve</Button>
+                </div>
+              ) : (
+                <Button variant="outline" fullWidth disabled={enviando} onClick={() => { setVista('propuestos'); setTurno(null); setError(null); }}>Ver los horarios propuestos</Button>
+              )}
+            </div>
+          )}
         </div>
       )}
     </Modal>

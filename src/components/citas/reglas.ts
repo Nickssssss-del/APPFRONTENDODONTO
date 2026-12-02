@@ -21,3 +21,10 @@ export const puedeResponderAsistencia = (c: CitaApi) => {
 export const puedeVerReembolsos = (c: CitaApi) =>
   c.estado === 'CANCELADA_CON_REEMBOLSO' || c.estado === 'CANCELADA_SIN_REEMBOLSO' || c.estado === 'COMPLETADA';
 
+
+/** El paciente puede responder hasta `venceEn` (2 h antes de la cita); después el backend cancela con devolución completa. */
+export const propuestaAbierta = (venceEn: string, ahora = Date.now()) => new Date(venceEn).getTime() > ahora;
+
+/** Turnos para "Elegir otro horario": futuros y distintos de la hora actual de la cita (sin la regla de 24 h). */
+export const turnosParaPropuesta = (turnos: { inicio: string }[], inicioActual: string, ahora = Date.now()) =>
+  turnos.filter((t) => new Date(t.inicio).getTime() > ahora && new Date(t.inicio).getTime() !== new Date(inicioActual).getTime());
