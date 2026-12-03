@@ -2,6 +2,7 @@ import React, { Component, ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { AlertCircle, ArrowRight } from 'lucide-react';
 import { Button } from './ui';
+import { reportarError } from '@/lib/telemetria';
 
 interface Props {
   children: ReactNode;
@@ -20,6 +21,8 @@ export default class ErrorBoundary extends Component<Props, State> {
 
   public componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     console.error('ErrorBoundary caught an error:', error, errorInfo);
+    // Llega al panel de estado del equipo como «App Android» (sin datos del usuario).
+    reportarError(error);
   }
 
   public render() {
