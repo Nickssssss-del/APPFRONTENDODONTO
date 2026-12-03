@@ -1,23 +1,24 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { Lock, CreditCard } from 'lucide-react';
 import type { CardFields, CardErrors } from './types';
-import { luhn, formatCardNumber, formatExpiry, validateExpiry } from './cardUtils';
+import { formatCardNumber, formatExpiry, validarCampo } from './cardUtils';
 
 interface Props {
   /** simulado: no se cobra nada (demo). mercadopago: la tarjeta la procesa Mercado Pago, nunca nuestro backend. */
   modo: 'simulado' | 'mercadopago';
   /**
+   * Avisa cada vez que cambia si los 4 datos son válidos: el botón «Pagar» solo se habilita con una tarjeta válida.
    * Los datos de la tarjeta viven solo en el estado local de este componente: nunca se guardan ni se envían
    * a nuestro backend. Con Mercado Pago se tokenizan en su SDK; en modo simulado no salen del teléfono.
    */
-  onReadyToTokenize?: (fields: CardFields) => void;
+  onValidityChange?: (valida: boolean) => void;
   disabled?: boolean;
 }
 
 const FIELD_CLASS =
   'w-full px-4 py-3.5 rounded-2xl border-2 bg-slatey-50 text-slatey-900 placeholder:text-slatey-500 focus:bg-white focus:outline-none transition-all';
 
-export function CardPanel({ modo, onReadyToTokenize, disabled }: Props) {
+export function CardPanel({ modo, onValidityChange, disabled }: Props) {
   // Ephemeral state — never persisted
   const [fields, setFields] = useState<CardFields>({
     number: '',
@@ -31,51 +32,22 @@ export function CardPanel({ modo, onReadyToTokenize, disabled }: Props) {
   const setField = useCallback(
     <K extends keyof CardFields>(key: K, value: CardFields[K]) => {
       setFields((prev) => ({ ...prev, [key]: value }));
-      // Clear error on change
-      setErrors((prev) => ({ ...prev, [key]: undefined }));
+      // Si el campo ya se revisó, se vuelve a validar mientras escribe: el error se va apenas se corrige
+      // (antes quedaba el mensaje viejo hasta salir del campo).
+      setErrors((prev) => ({ ...prev, [key]: touched[key] ? validarCampo(key, value) : undefined }));
     },
-    []
+    [touched]
   );
 
-  const validateField = useCallback(
-    (key: keyof CardFields, value: string): string | undefined => {
-      switch (key) {
-        case 'number': {
-          const raw = value.replace(/\s/g, '');
-          if (!raw) return 'Ingresa el número de tarjeta';
-          if (raw.length < 13) return 'Número incompleto';
-          if (!luhn(raw)) return 'Número de tarjeta inválido';
-          return undefined;
-        }
-        case 'expiry':
-          if (!value) return 'Ingresa la fecha de vencimiento';
-          return validateExpiry(value);
-        case 'cvv':
-          if (!value) return 'Ingresa el CVV';
-          if (value.length < 3) return 'CVV debe tener 3 o 4 dígitos';
-          return undefined;
-        case 'holder':
-          if (!value.trim()) return 'Ingresa el nombre del titular';
-          if (value.trim().length < 3) return 'Nombre demasiado corto';
-          return undefined;
-      }
-    },
-    []
-  );
+  // El botón «Pagar» depende de esto: con un dato inválido no se puede pagar aunque el error no se vea todavía.
+  const valida = (Object.keys(fields) as Array<keyof CardFields>).every((k) => !validarCampo(k, fields[k]));
+  useEffect(() => {
+    onValidityChange?.(valida);
+  }, [valida, onValidityChange]);
 
-  const handleBlur = (key: keyof CardFields) => {
+  const handleBlur = (key: keyof CardFields, valor: string = fields[key]) => {
     setTouched((prev) => ({ ...prev, [key]: true }));
-    setErrors((prev) => ({
-      ...prev,
-      [key]: validateField(key, fields[key]),
-    }));
-    // Notify parent when all fields are valid
-    const allErrors: CardErrors = {};
-    (Object.keys(fields) as Array<keyof CardFields>).forEach((k) => {
-      allErrors[k] = validateField(k, fields[k]);
-    });
-    const valid = !Object.values(allErrors).some(Boolean);
-    if (valid) onReadyToTokenize?.(fields);
+    setErrors((prev) => ({ ...prev, [key]: validarCampo(key, valor) }));
   };
 
   const borderClass = (key: keyof CardFields) => {
@@ -165,16 +137,23 @@ export function CardPanel({ modo, onReadyToTokenize, disabled }: Props) {
             maxLength={5}
             value={fields.expiry}
             disabled={disabled}
-            onChange={(e) => setField('expiry', formatExpiry(e.target.value))}
+            onChange={(e) => {
+              const valor = formatExpiry(e.target.value);
+              setField('expiry', valor);
+              // Con MM/AA completo se revisa al instante (no hace falta salir del campo).
+              if (valor.length === 5) handleBlur('expiry', valor);
+            }}
             onBlur={() => handleBlur('expiry')}
             aria-invalid={touched.expiry && !!errors.expiry}
-            aria-describedby={errors.expiry ? 'err-expiry' : undefined}
+            aria-describedby={touched.expiry && errors.expiry ? 'err-expiry' : 'ayuda-expiry'}
             className={`${FIELD_CLASS} ${borderClass('expiry')}`}
           />
-          {touched.expiry && errors.expiry && (
+          {touched.expiry && errors.expiry ? (
             <p id="err-expiry" role="alert" className="mt-1 text-xs text-error-600 font-medium">
               {errors.expiry}
             </p>
+          ) : (
+            <p id="ayuda-expiry" className="mt-1 text-xs text-slatey-500">Mes y año, ej.: 08/30</p>
           )}
         </div>
         <div>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, CheckCircle2, Loader2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { useApp } from '../../storeHooks';
 import { Button, Modal } from '../../components/ui';
 import { configuracionPagos, pagarDeposito, reservarCita, type MetodoPago } from '@/api/citas';
@@ -64,6 +64,7 @@ export default function CheckoutScreen() {
   const config = useAsync(() => configuracionPagos(), []);
   const modoPagos = config.data?.modo ?? 'simulado';
   const [payMethod, setPayMethod] = useState<PayMethod>('yape');
+  const [tarjetaValida, setTarjetaValida] = useState(false);
   const [operationNumber, setOperationNumber] = useState('');
   const [payState, setPayState] = useState<PayState>('idle');
   const [showSuccess, setShowSuccess] = useState(false);
@@ -245,7 +246,8 @@ export default function CheckoutScreen() {
   // ── CTA guard ────────────────────────────────────────────────────────────────
   const isMercadoPagoCard = modoPagos === 'mercadopago' && payMethod === 'card';
   const qrReady = payMethod !== 'card' && operationNumber.length === 6;
-  const cardReady = payMethod === 'card' && !isMercadoPagoCard; // CardPanel only
+  // Con tarjeta de prueba, solo se puede pagar si los 4 datos son válidos (antes pasaba aunque dijera «Tarjeta vencida»).
+  const cardReady = payMethod === 'card' && !isMercadoPagoCard && tarjetaValida;
   const canPay = payState === 'idle' && (qrReady || cardReady);
 
   const time = selectedTime ?? '';
@@ -342,6 +344,7 @@ export default function CheckoutScreen() {
                   ) : (
                     <CardPanel
                       modo={modoPagos}
+                      onValidityChange={setTarjetaValida}
                       disabled={payState === 'processing' || payState === 'verified'}
                     />
                   )}
@@ -371,12 +374,8 @@ export default function CheckoutScreen() {
                   disabled={!canPay}
                   onClick={handlePay}
                 >
-                  {payState === 'processing' && (
-                    <>
-                      <Loader2 className="w-5 h-5 animate-spin" />
-                      Procesando…
-                    </>
-                  )}
+                  {/* El botón ya muestra su propio indicador de carga (antes salían dos). */}
+                  {payState === 'processing' && 'Procesando…'}
                   {payState === 'verified' && (
                     <>
                       <CheckCircle2 className="w-5 h-5" />
